@@ -73,6 +73,8 @@ try {
   // 1. 连接：令牌过期自动续签 → 拿 IM token（签名正确）→ WebSocket 注册
   bot.startAll();
   await until(() => bot.accountsView()[0].status === 'online', 5000, '上线').catch(e => { console.log(bot.accountsView(), store.state.logs, { tokenCalls: xy.tokenCalls, signErrors: xy.signErrors, fresh: xy.issuedFreshToken, reg: xy.registered }); throw e; });
+  // “在线”在发出注册后就标记，模拟服务器收到注册是异步的，慢机器上要等一下（CI 上 macOS 出现过）
+  await until(() => xy.registered.length === 1, 3000, '服务端收到注册');
   assert.ok(xy.issuedFreshToken, '应该经历一次令牌过期并自动续签');
   assert.equal(xy.signErrors, 0, '签名必须正确');
   assert.deepEqual(xy.registered, [xy.imToken]);
@@ -152,7 +154,7 @@ try {
   xy.pushChat({ chatId: 'c5', senderId: BUYER, text: '在吗在吗' });
   await sleep(900);
   assert.equal(sentTo('c5').length, 0, '接管期间不自动回复');
-  assert.ok(notes.some(n => /人工接管中/.test(n.title)), '接管期间来消息要通知卖家');
+  await until(() => notes.some(n => /人工接管中/.test(n.title)), 3000, '接管期间来消息要通知卖家');
   xy.pushChat({ chatId: 'c5', senderId: xy.userId, text: '。' });
   await until(() => store.state.conversations['acc1:c5'].manualUntil === 0, 2000, '恢复');
   ok('发“。”接管 / 恢复，接管期间的新消息会通知');
@@ -193,7 +195,7 @@ try {
   assert.deepEqual(store.config.items['700000000002'].delivery.cards, ['CARD-BBB']);
   const order = store.state.orders['4100000000001'];
   assert.deepEqual([order.status, order.delivered, order.confirmed, order.card], ['paid', true, true, 'CARD-AAA']);
-  assert.ok(notes.some(n => /已自动发货/.test(n.title)) && notes.some(n => /库存不足/.test(n.title)));
+  await until(() => notes.some(n => /已自动发货/.test(n.title)) && notes.some(n => /库存不足/.test(n.title)), 3000, '发货和库存通知');
   ok('付款后自动发卡密并确认发货；重复的付款消息不会重复发货；库存不足提醒');
 
   // 13. 卡密用完：不发货，提醒手动处理
@@ -270,7 +272,8 @@ try {
   xy.mode = 'risk';
   xy.dropAll();
   await until(() => bot.accountsView()[0].status === 'risk', 8000, '风控');
-  assert.ok(notes.some(n => /已停止/.test(n.title) && /风控/.test(n.body)));
+  // 通知是异步发的（CI 上 Windows 出现过检查时还没到）
+  await until(() => notes.some(n => /已停止/.test(n.title) && /风控/.test(n.body)), 5000, '风控通知');
   xy.mode = 'ok';
   await api('/api/account/update', { id: 'acc1', cookie: xy.cookie }, { cookie });
   await until(() => bot.accountsView()[0].status === 'online', 8000, '恢复');

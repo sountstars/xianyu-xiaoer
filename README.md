@@ -36,7 +36,27 @@
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/sountstars/xianyu-xiaoer/main/docs/screenshot-home.png" width="280"> | <img src="https://raw.githubusercontent.com/sountstars/xianyu-xiaoer/main/docs/screenshot-items.png" width="280"> | <img src="https://raw.githubusercontent.com/sountstars/xianyu-xiaoer/main/docs/screenshot-dark.png" width="280"> |
 
-## 快速开始
+## 下载桌面版（推荐，不用装任何东西）
+
+到 [Releases](https://github.com/sountstars/xianyu-xiaoer/releases) 下载：
+
+| 系统 | 文件 |
+|---|---|
+| Windows 10 / 11 | `鱼小二-版本号-windows-x64-setup.exe` |
+| Mac（M1 / M2 / M3 / M4 芯片） | `鱼小二-版本号-mac-arm64.dmg` |
+| Mac（Intel 芯片） | `鱼小二-版本号-mac-x64.dmg` |
+
+装好打开后，第一次会直接进入**设置**页，在 **AI 模型**里填 API Key 就能用。
+
+- **关掉窗口不会退出**：程序会缩到任务栏右下角（Mac 是屏幕右上角菜单栏）的小鱼图标里，继续自动回复。要完全退出，点小鱼图标 →“退出”。
+- 小鱼图标菜单里可以一键开关自动回复，也可以设置**开机自动启动**。
+- 买家消息需要你处理（人工接管中、AI 出错、付款、卡密不足、账号掉线）时，会弹**系统通知**，点通知直接打开对应页面。
+
+> **第一次打开被系统拦住？** 这是因为应用没有购买苹果 / 微软的开发者签名，不是病毒。
+> - **Windows**：提示“Windows 已保护你的电脑”时，点“更多信息”→“仍要运行”。
+> - **Mac**：右键点应用 →“打开”→“打开”。如果提示“已损坏，无法打开”，在“终端”里运行 `xattr -cr /Applications/鱼小二.app`，然后再打开。
+
+## 快速开始（命令行版）
 
 需要 **Node.js 22 或更高版本**，不用装任何依赖。
 
@@ -114,6 +134,9 @@ xianyu-xiaoer --host 0.0.0.0         # 放到服务器上、手机远程看后�
 ## 测试
 
 ```bash
+npm run desktop  # 开发时运行桌面端
+npm run dist:mac # 打包 Mac（Windows 用 dist:win）
+node test/desktop-e2e.mjs  # 打包后的应用连接模拟闲鱼做端到端测试
 npm test      # 17 组单元测试：MessagePack、签名、消息解析、中文数字、底价护栏、议价阶梯、规则、存储、通知
 npm run e2e   # 22 个端到端场景
 ```
