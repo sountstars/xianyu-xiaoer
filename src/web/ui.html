@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鱼小二</title>
+<style>
+:root{--bubble:#efeee8;--bg:#f6f6f3;--panel:#fff;--fg:#1b1b18;--sub:#7a7a72;--line:#ecebe4;--accent:#ffd60a;--accent-fg:#1b1b18;--soft:#fff7cc;--ok:#1aa35b;--warn:#e08a00;--err:#d93a2b;--blue:#2f6fed;--violet:#7a4fe0;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);--r:14px}
+@media (prefers-color-scheme:dark){:root{--bubble:#2c2c29;--bg:#121211;--panel:#1c1c1a;--fg:#f1f0ea;--sub:#9b9a91;--line:#2b2b28;--soft:#3a3410;--shadow:none}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:220px 1fr;height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;font-weight:700;font-size:16px}
+.logo i{width:34px;height:34px;border-radius:10px;background:var(--accent);display:grid;place-items:center;font-style:normal;font-size:19px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--fg);text-decoration:none;cursor:pointer;user-select:none}
+nav a:hover{background:var(--bg)}
+nav a.on{background:var(--accent);color:var(--accent-fg);font-weight:600}
+nav a .n{margin-left:auto;font-size:12px;background:var(--err);color:#fff;border-radius:10px;padding:0 7px;display:none}
+.side-foot{margin-top:auto;padding:10px 12px;color:var(--sub);font-size:12px}
+main{overflow:auto;padding:26px 30px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.desc{color:var(--sub);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.card h3{margin:0 0 12px;font-size:15px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.g2{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.stat{padding:16px 18px}
+.stat b{display:block;font-size:28px;font-weight:700;letter-spacing:-.5px}
+.stat span{color:var(--sub);font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sub);margin-right:6px;vertical-align:middle}
+.dot.online{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.connecting{background:var(--warn)}.dot.risk,.dot.expired{background:var(--err)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 14px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--sub)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.danger{color:var(--err)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+label.f{display:block;margin:0 0 12px}
+label.f>span{display:block;font-size:13px;color:var(--sub);margin-bottom:5px}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+textarea{resize:vertical;min-height:70px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>.grow{flex:1;min-width:160px}
+.hint{color:var(--sub);font-size:12.5px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--sub)}
+.tag.y{background:var(--soft);border-color:transparent;color:var(--fg)}
+.tag.r{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err);border-color:transparent}
+.tag.g{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);border-color:transparent}
+.switch{position:relative;display:inline-block;width:40px;height:23px;flex:none}
+.switch input{display:none}
+.switch i{position:absolute;inset:0;background:var(--line);border-radius:20px;transition:.2s;cursor:pointer}
+.switch i:before{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked+i{background:var(--ok)}
+.switch input:checked+i:before{transform:translateX(17px)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--sub);font-weight:500}
+.chat{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 150px);min-height:420px;padding:0;overflow:hidden}
+.clist{border-right:1px solid var(--line);overflow:auto}
+.citem{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.citem:hover{background:var(--bg)}
+.citem.on{background:var(--soft)}
+.citem .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.citem .t small{font-weight:400;color:var(--sub)}
+.citem .m{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cview{display:flex;flex-direction:column;min-width:0}
+.chead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.bub{max-width:72%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;word-break:break-word;position:relative}
+.bub small{display:block;font-size:11px;color:var(--sub);margin-top:3px}
+.bub.buyer{align-self:flex-start;background:var(--bubble);border-bottom-left-radius:5px}
+.bub.seller{align-self:flex-end;background:var(--accent);color:var(--accent-fg);border-bottom-right-radius:5px}
+.bub.seller small{color:color-mix(in srgb,var(--accent-fg) 60%,transparent)}
+.bub.human{background:color-mix(in srgb,var(--ok) 85%,#000);color:#fff}
+.bub.rule{background:color-mix(in srgb,var(--blue) 85%,#fff);color:#fff}
+.bub.delivery{background:var(--violet);color:#fff}
+.bub.human small,.bub.rule small,.bub.delivery small{color:rgba(255,255,255,.75)}
+.compose{border-top:1px solid var(--line);padding:12px;display:flex;gap:10px}
+.compose textarea{min-height:42px;height:42px}
+.empty{color:var(--sub);text-align:center;padding:60px 20px}
+.log{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.log .lv{display:inline-block;width:44px}
+.log.error{color:var(--err)}.log.warn{color:var(--warn)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:120px;padding-top:6px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.bar span{font-size:11px;color:var(--sub)}
+.b1{width:100%;max-width:34px;background:var(--line);border-radius:7px 7px 3px 3px;display:flex;align-items:flex-end;min-height:3px;overflow:hidden}
+.b2{width:100%;background:var(--accent);border-radius:7px 7px 3px 3px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#login{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:10}
+.steps{margin:0;padding-left:20px;color:var(--sub)}
+.steps li{margin:4px 0}
+code{background:var(--bg);padding:1px 6px;border-radius:6px;font-size:12.5px}
+main{min-width:0}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;height:auto;min-height:100vh}
+  aside{flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .logo,.side-foot{display:none}
+  nav{display:flex;gap:4px}nav a{padding:7px 11px;white-space:nowrap}
+  main{padding:18px 16px 40px}
+  .chat{grid-template-columns:minmax(0,1fr);height:auto}
+  .desc .legend{display:flex!important;margin:6px 0 0!important}
+  .chead{flex-wrap:wrap}
+  .clist{max-height:240px;border-right:0;border-bottom:1px solid var(--line)}
+  .cview{height:70vh}
+  .bub{max-width:88%}
+}
+</style>
+</head>
+<body>
+<div id="login"><div class="card" style="width:min(360px,90vw)"><h3>🔒 鱼小二</h3><label class="f"><span>后台密码</span><input type="password" id="pw"></label><button class="btn primary" style="width:100%" onclick="login()">进入</button></div></div>
+<div class="app">
+  <aside>
+    <div class="logo"><i>🐟</i>鱼小二</div>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="foot"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="toast"></div>
+<script>
+const PAGES = [
+  ['home', '📊', '总览'], ['chats', '💬', '会话'], ['items', '📦', '商品与发货'], ['rules', '⚡', '关键词回复'],
+  ['sandbox', '🧪', '沙盒试聊'], ['orders', '🧾', '订单'], ['accounts', '👤', '账号'], ['settings', '⚙️', '设置'], ['logs', '📜', '日志'],
+];
+const STATUS = { online: '在线', connecting: '连接中', offline: '离线', risk: '触发风控', expired: '登录失效', stopped: '已停用' };
+const BY = { ai: 'AI', rule: '关键词', human: '你（手机）', manual: '你（后台）', delivery: '自动发货', buyer: '' };
+let page = location.hash.slice(1) || 'home';
+let state = { overview: null, convs: [], currentKey: null, sandboxLog: [] };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = t => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 60 ? '刚刚' : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : s < 86400 ? `${Math.floor(s / 3600)} 小时前` : new Date(t).toLocaleDateString(); };
+const p2 = n => String(n).padStart(2, '0');
+const time = t => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+const short = t => { const d = new Date(t); return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') { $('#login').style.display = 'grid'; throw new Error('请先登录'); }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+async function act(fn, ok) { try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast('❌ ' + e.message); } }
+async function login() { await act(() => api('/api/login', { password: $('#pw').value })); $('#login').style.display = 'none'; go(page); }
+
+function nav() {
+  $('#nav').innerHTML = PAGES.map(([id, icon, name]) => `<a class="${id === page ? 'on' : ''}" onclick="go('${id}')">${icon} ${name}${id === 'chats' ? '<span class="n" id="nchats"></span>' : ''}</a>`).join('');
+}
+async function go(p) { page = p; location.hash = p; nav(); await render(); }
+
+async function render() {
+  const m = $('#main');
+  try { await VIEWS[page](m); } catch (e) { if (e.message !== '请先登录') m.innerHTML = `<div class="empty">加载失败：${esc(e.message)}</div>`; }
+}
+
+const VIEWS = {
+  async home(m) {
+    const o = state.overview = await api('/api/overview');
+    const t = o.today;
+    const logs = (await api('/api/logs')).slice(0, 8);
+    const noAcc = !o.accounts.length, noAi = !o.config.ai.apiKey && o.config.ai.provider !== 'claude';
+    m.innerHTML = `<h1>总览</h1><p class="desc">今天的情况，一眼看清</p>
+      ${noAcc || noAi ? `<div class="card" style="background:var(--soft);border-color:transparent"><h3>👋 还差几步就能开始</h3><ol class="steps">
+        ${noAi ? '<li>在 <a href="#settings" onclick="go(\'settings\')">设置</a> 里填上大模型 API Key（通义千问、DeepSeek 等都行）</li>' : ''}
+        ${noAcc ? '<li>在 <a href="#accounts" onclick="go(\'accounts\')">账号</a> 里添加闲鱼账号（粘贴网页版 Cookie）</li>' : ''}
+        <li>在 <a href="#items" onclick="go('items')">商品与发货</a> 里给商品设个底价，再去 <a href="#sandbox" onclick="go('sandbox')">沙盒试聊</a> 试试效果</li></ol></div>` : ''}
+      <div class="grid g4">
+        ${[['received', '收到消息'], ['replied', '自动回复'], ['manual', '人工回复'], ['paid', '买家付款'], ['delivered', '自动发货']].map(([k, n]) => `<div class="card stat"><b>${t[k] || 0}</b><span>今日${n}</span></div>`).join('')}
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3>账号</h3>${o.accounts.length ? o.accounts.map(a => `<div class="row" style="justify-content:space-between;padding:6px 0"><span><span class="dot ${a.status}"></span>${esc(a.name)}</span><span class="tag ${a.status === 'online' ? 'g' : a.status === 'risk' || a.status === 'expired' ? 'r' : ''}">${STATUS[a.status] || a.status}</span></div>${a.detail && a.status !== 'online' ? `<div class="hint">${esc(a.detail)}</div>` : ''}`).join('') : '<div class="hint">还没有添加账号</div>'}</div>
+        <div class="card"><h3>最近 7 天</h3>${trend(o.stats)}</div>
+        <div class="card"><h3>最近动态</h3>${logs.map(l => `<div class="log ${l.level}">${esc(short(l.time))} · ${esc(l.text)}</div>`).join('') || '<div class="hint">暂无</div>'}</div>
+      </div>`;
+  },
+
+  async chats(m) {
+    state.convs = await api('/api/conversations');
+    if (!state.currentKey && state.convs[0]) state.currentKey = state.convs[0].key;
+    m.innerHTML = `<h1>会话</h1><p class="desc">实时查看买家消息，随时接管。<span class="legend" style="display:inline-flex;margin-left:8px"><span><i style="background:var(--accent)"></i>AI</span><span><i style="background:var(--blue)"></i>关键词</span><span><i style="background:var(--ok)"></i>你</span><span><i style="background:var(--violet)"></i>发货</span></span></p>
+      <div class="card chat"><div class="clist" id="clist"></div><div class="cview" id="cview"></div></div>`;
+    drawConvList();
+    await drawConv();
+  },
+
+  async items(m) {
+    const cfg = (await api('/api/overview')).config;
+    const items = Object.entries(cfg.items);
+    m.innerHTML = `<h1>商品与发货</h1><p class="desc">给商品设置底价和补充说明，AI 会据此回答和讲价；虚拟商品可以配置卡密自动发货。商品被买家咨询后会自动出现在这里。</p>
+      <div class="card"><h3>添加商品</h3><div class="row"><input type="text" id="newItem" class="grow" placeholder="商品 ID（商品链接里 itemId= 后面的数字）"><button class="btn primary" onclick="addItem()">添加</button></div></div>
+      ${items.length ? items.map(([id, it]) => itemCard(id, it)).join('') : '<div class="empty">还没有商品</div>'}`;
+  },
+
+  async rules(m) {
+    const cfg = (await api('/api/overview')).config;
+    state.rules = cfg.rules.map(r => ({ ...r }));
+    m.innerHTML = `<h1>关键词回复</h1><p class="desc">命中关键词就直接回复，不调用 AI：更快、更稳、不花钱。指定了商品 ID 的规则只对该商品生效，并且优先。回复里可以用 <code>{title}</code> <code>{price}</code> <code>{buyer}</code>。</p>
+      <div class="card"><table><thead><tr><th style="width:26%">关键词（逗号分隔）</th><th style="width:11%">匹配</th><th>回复</th><th style="width:14%">只对商品</th><th style="width:60px">启用</th><th style="width:50px"></th></tr></thead><tbody id="rbody"></tbody></table>
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="state.rules.push({keywords:'',match:'contains',reply:'',enabled:true});drawRules()">＋ 添加规则</button><span class="grow"></span><button class="btn primary" onclick="saveRules()">保存</button></div></div>`;
+    drawRules();
+  },
+
+  async sandbox(m) {
+    const cfg = (await api('/api/overview')).config;
+    const items = Object.entries(cfg.items);
+    m.innerHTML = `<h1>沙盒试聊</h1><p class="desc">扮演买家跟 AI 聊天，看它怎么回、会不会守住底价。不会连闲鱼，也不会真的发出任何消息。</p>
+      <div class="card"><div class="row"><label class="f grow" style="margin:0"><span>测试的商品</span><select id="sbItem">${items.map(([id, it], i) => `<option value="${esc(id)}" ${i === 0 ? 'selected' : ''}>${esc(it.title || id)}${it.floorPrice ? `（标价 ${it.price ?? '?'}，底价 ${it.floorPrice}）` : ''}</option>`).join('')}<option value="">（不指定商品）</option></select></label>
+      <button class="btn" style="align-self:flex-end" onclick="state.sandboxLog=[];state.sbBargain=0;drawSandbox()">清空对话</button></div></div>
+      <div class="card chat" style="grid-template-columns:1fr;height:min(70vh,640px)"><div class="cview"><div class="msgs" id="sbMsgs"></div>
+      <div class="compose"><textarea id="sbText" placeholder="以买家身份说点什么，比如：能便宜点吗？ 回车发送" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sandboxSend()}"></textarea><button class="btn primary" onclick="sandboxSend()">发送</button></div></div></div>`;
+    drawSandbox();
+  },
+
+  async orders(m) {
+    const list = await api('/api/orders');
+    const S = { unpaid: ['待付款', ''], paid: ['已付款', 'y'], closed: ['已关闭', ''], done: ['已完成', 'g'] };
+    m.innerHTML = `<h1>订单</h1><p class="desc">从聊天里识别到的订单状态，以及自动发货记录</p><div class="card">${list.length ? `<table><thead><tr><th>时间</th><th>商品</th><th>订单号</th><th>状态</th><th>发货</th></tr></thead><tbody>
+      ${list.map(o => `<tr><td>${esc(time(o.updated))}</td><td>${esc(o.itemTitle || o.itemId || '')}</td><td>${esc(o.orderId || '—')}</td><td><span class="tag ${S[o.status]?.[1] || ''}">${S[o.status]?.[0] || esc(o.status)}</span></td><td>${o.delivered ? `<span class="tag g">已发${o.confirmed ? '，已确认' : ''}</span>` : '—'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">还没有订单</div>'}</div>`;
+  },
+
+  async accounts(m) {
+    const o = await api('/api/overview');
+    m.innerHTML = `<h1>账号</h1><p class="desc">支持多个闲鱼账号同时在线。Cookie 只保存在你电脑上的 <code>data/config.json</code>（权限 600）。</p>
+      ${(state.accounts = o.accounts).map(a => `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0"><span class="dot ${a.status}"></span>${esc(a.name)} <span class="hint">${esc(a.userId)}</span></h3>
+        <div class="row"><span class="tag ${a.status === 'online' ? 'g' : a.status === 'risk' || a.status === 'expired' ? 'r' : ''}">${STATUS[a.status] || a.status}</span>
+        <label class="switch" title="启用"><input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="act(()=>api('/api/account/update',{id:'${a.id}',enabled:this.checked}).then(()=>go('accounts')),'已更新')"><i></i></label>
+        <button class="btn sm danger" onclick="delAccount('${a.id}')">删除</button></div></div>
+        ${a.detail && a.status !== 'online' ? `<p class="hint" style="color:var(--err)">${esc(a.detail)}</p>` : ''}
+        <div class="row" style="margin-top:10px"><input type="text" class="grow" id="ck-${a.id}" placeholder="粘贴新的 Cookie（登录失效或触发风控后更新）"><button class="btn" onclick="act(()=>api('/api/account/update',{id:'${a.id}',cookie:$('#ck-${a.id}').value}).then(()=>go('accounts')),'已更新并重连')">更新 Cookie</button></div></div>`).join('')}
+      <div class="card"><h3>添加账号</h3>
+        <ol class="steps"><li>电脑浏览器打开 <a href="https://www.goofish.com" target="_blank" rel="noopener">goofish.com</a>，用闲鱼 App 扫码登录</li><li>按 F12 打开开发者工具 →“网络/Network”→ 刷新页面 → 点任意一个请求 →“请求标头”里找到 <code>cookie</code>，复制整段</li><li>建议先用<b>小号</b>试用，确认没问题再用主号</li></ol>
+        <label class="f" style="margin-top:12px"><span>名字</span><input type="text" id="accName" placeholder="比如：主号、数码小号"></label>
+        <label class="f"><span>Cookie</span><textarea id="accCookie" placeholder="cna=...; unb=...; _m_h5_tk=...; ..."></textarea></label>
+        <button class="btn primary" onclick="act(()=>api('/api/accounts',{name:$('#accName').value,cookie:$('#accCookie').value}).then(()=>go('accounts')),'已添加，正在连接')">添加并连接</button></div>`;
+  },
+
+  async settings(m) {
+    const c = (await api('/api/overview')).config;
+    const r = c.reply, n = c.notify;
+    m.innerHTML = `<h1>设置</h1><p class="desc">改完点每一栏的“保存”</p>
+      <div class="card"><h3>🤖 AI 模型</h3>
+        <div class="row" style="margin-bottom:12px">${[['通义千问', 'openai', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-plus'], ['DeepSeek', 'openai', 'https://api.deepseek.com/v1', 'deepseek-chat'], ['Kimi', 'openai', 'https://api.moonshot.cn/v1', 'moonshot-v1-8k'], ['本地 Ollama', 'openai', 'http://localhost:11434/v1', 'qwen2.5:7b'], ['本机 Claude（试用）', 'claude', '', 'haiku']].map(p => `<button class="btn sm" onclick='preset(${JSON.stringify(p)})'>${p[0]}</button>`).join('')}</div>
+        <div class="grid g2"><label class="f"><span>接口类型</span><select id="aiProvider"><option value="openai">OpenAI 兼容接口</option><option value="claude">本机 claude 命令</option></select></label>
+        <label class="f"><span>模型</span><input type="text" id="aiModel" value="${esc(c.ai.model)}"></label>
+        <label class="f"><span>接口地址</span><input type="text" id="aiBase" value="${esc(c.ai.baseUrl)}"></label>
+        <label class="f"><span>API Key</span><input type="password" id="aiKey" value="${esc(c.ai.apiKey)}" placeholder="sk-..."></label></div>
+        <label class="f"><span>人设和语气（可选）</span><textarea id="aiPersona" placeholder="比如：我是个人卖家，东西都是自用闲置，说话随和，喜欢叫买家“亲”">${esc(c.ai.persona)}</textarea></label>
+        <button class="btn primary" onclick="saveAi()">保存</button> <a class="btn" onclick="go('sandbox')">去沙盒试试</a></div>
+      <div class="card"><h3>💬 回复策略</h3>
+        <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" id="rEnabled" ${r.enabled ? 'checked' : ''}><i></i></label> 自动回复总开关
+        <span style="width:24px"></span><label class="switch"><input type="checkbox" id="rAuto" ${r.autoPauseOnHuman ? 'checked' : ''}><i></i></label> 我在手机上回复后，这个会话自动暂停 AI</div>
+        <div class="grid g4">
+          <label class="f"><span>回复前最少等（秒）</span><input type="number" id="rMin" value="${r.delayMin}"></label>
+          <label class="f"><span>回复前最多等（秒）</span><input type="number" id="rMax" value="${r.delayMax}"></label>
+          <label class="f"><span>连发合并窗口（秒）</span><input type="number" id="rMerge" value="${r.mergeWindow}"></label>
+          <label class="f"><span>每分钟最多发（条）</span><input type="number" id="rRate" value="${r.maxPerMinute}"></label>
+          <label class="f"><span>人工接管时长（分钟）</span><input type="number" id="rManual" value="${r.manualMinutes}"></label>
+          <label class="f"><span>接管 / 恢复口令</span><input type="text" id="rToggle" value="${esc(r.toggleKeyword)}"></label>
+        </div>
+        <p class="hint" style="margin-top:-4px">在闲鱼里给买家发送口令（默认一个句号“。”），就能切换这个会话的人工 / 自动。买家会收到这个句号，一般不会在意；也可以直接在“会话”页点开关切换。</p>
+        <label class="f"><span>欢迎语（买家第一次来聊时先发，可选）</span><input type="text" id="rWelcome" value="${esc(r.welcome)}" placeholder="比如：你好，{title} 还在的～"></label>
+        <label class="f"><span>AI 出错时的兜底回复（留空则不回，并通知你）</span><input type="text" id="rFallback" value="${esc(r.fallback)}" placeholder="比如：稍等，我看一下马上回你"></label>
+        <button class="btn primary" onclick="saveReply()">保存</button></div>
+      <div class="card"><h3>🔔 通知</h3><p class="hint" style="margin-top:-6px">需要你处理的事（人工接管中的新消息、付款、发货、卡密不足、账号掉线）推送到手机</p>
+        <div class="grid g2"><label class="f"><span>方式</span><select id="nType"><option value="">不通知</option><option value="dingtalk">钉钉群机器人</option><option value="feishu">飞书群机器人</option><option value="wecom">企业微信群机器人</option><option value="bark">Bark（iPhone）</option><option value="webhook">通用 Webhook</option></select></label>
+        <label class="f"><span>地址</span><input type="text" id="nUrl" value="${esc(n.url)}" placeholder="机器人 Webhook 地址，Bark 填 https://api.day.app/你的key"></label></div>
+        <div class="row" style="margin-bottom:12px">${[['human', '需要人工'], ['paid', '付款'], ['delivered', '已发货'], ['stock', '库存不足'], ['account', '账号异常']].map(([k, l]) => `<label class="row" style="gap:6px"><input type="checkbox" data-ev="${k}" ${n.events[k] !== false ? 'checked' : ''}>${l}</label>`).join('')}</div>
+        <button class="btn primary" onclick="saveNotify()">保存</button> <button class="btn" onclick="act(()=>api('/api/notify/test',{}),'测试通知已发送')">发送测试</button></div>
+      <div class="card"><h3>🔒 后台密码</h3><p class="hint" style="margin-top:-6px">默认只能在本机打开。如果要在局域网或服务器上访问，务必设置密码。</p>
+        <div class="row"><input type="password" id="pwd" class="grow" value="${esc(c.password)}" placeholder="留空表示不需要密码"><button class="btn primary" onclick="act(()=>api('/api/settings',{password:$('#pwd').value}),'已保存')">保存</button></div></div>`;
+    $('#aiProvider').value = c.ai.provider;
+    $('#nType').value = n.type || '';
+  },
+
+  async logs(m) {
+    const logs = await api('/api/logs');
+    m.innerHTML = `<h1>日志</h1><p class="desc">最近 300 条</p><div class="card">${logs.map(l => `<div class="log ${l.level}"><span class="lv">${{ info: 'ℹ️', warn: '⚠️', error: '❌' }[l.level] || ''}</span>${esc(time(l.time))}　${esc(l.text)}</div>`).join('') || '<div class="empty">暂无日志</div>'}</div>`;
+  },
+};
+
+function trend(stats) {
+  const days = [...Array(7)].map((_, i) => { const d = new Date(Date.now() - (6 - i) * 86400000); return d.toISOString().slice(0, 10); });
+  const rows = days.map(d => ({ d, r: stats[d]?.received || 0, a: (stats[d]?.replied || 0) }));
+  const max = Math.max(1, ...rows.map(x => x.r));
+  return `<div class="bars">${rows.map(x => `<div class="bar" title="${x.d}：收到 ${x.r}，自动回复 ${x.a}"><div class="b1" style="height:${(x.r / max) * 100}%"><div class="b2" style="height:${x.r ? (x.a / x.r) * 100 : 0}%"></div></div><span>${x.d.slice(5)}</span></div>`).join('')}</div>
+    <div class="legend" style="margin-top:8px"><span><i style="background:var(--line)"></i>收到消息</span><span><i style="background:var(--accent)"></i>其中自动回复</span></div>`;
+}
+
+// ---------- 会话 ----------
+function drawConvList() {
+  const el = $('#clist');
+  if (!el) return;
+  el.innerHTML = state.convs.map((c, i) => `<div class="citem ${c.key === state.currentKey ? 'on' : ''}" onclick="state.currentKey=state.convs[${i}].key;drawConvList();drawConv()">
+    <div class="t"><span>${esc(c.buyerName || c.buyerId || '买家')} ${c.manual ? '<span class="tag r">人工</span>' : ''}</span><small>${ago(c.updated)}</small></div>
+    <div class="m">${esc(c.itemTitle || '')}</div><div class="m">${c.last ? (c.last.role === 'buyer' ? '' : '我：') + esc(c.last.text) : ''}</div></div>`).join('') || '<div class="empty">还没有会话</div>';
+}
+async function drawConv() {
+  const el = $('#cview');
+  if (!el) return;
+  if (!state.currentKey) { el.innerHTML = '<div class="empty">选择左边的会话</div>'; return; }
+  const c = await api('/api/conversation?key=' + encodeURIComponent(state.currentKey));
+  el.innerHTML = `<div class="chead"><b>${esc(c.buyerName || c.buyerId || '买家')}</b><span class="hint">${esc(c.itemTitle || c.itemId || '')}</span>${c.bargain ? `<span class="tag y">议价 ${c.bargain} 次</span>` : ''}
+    <span style="margin-left:auto" class="row"><span class="hint">人工接管</span><label class="switch"><input type="checkbox" ${c.manual ? 'checked' : ''} onchange="act(()=>api('/api/conversation/manual',{key:state.currentKey,on:this.checked}).then(()=>chatsRefresh()),this.checked?'已接管，AI 暂停':'已恢复自动回复')"><i></i></label></span></div>
+    <div class="msgs" id="msgs">${c.messages.map(bubble).join('')}</div>
+    <div class="compose"><textarea id="reply" placeholder="以你的身份直接回复（回车发送）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendReply()}"></textarea><button class="btn primary" onclick="sendReply()">发送</button></div>`;
+  const ms = $('#msgs'); ms.scrollTop = ms.scrollHeight;
+}
+function bubble(m) {
+  const cls = m.role === 'buyer' ? 'buyer' : `seller ${['human', 'manual'].includes(m.by) ? 'human' : m.by === 'rule' ? 'rule' : m.by === 'delivery' ? 'delivery' : ''}`;
+  return `<div class="bub ${cls}">${esc(m.text)}<small>${esc(BY[m.by] || '')}${BY[m.by] ? ' · ' : ''}${esc(short(m.time))}</small></div>`;
+}
+async function sendReply() {
+  const t = $('#reply').value.trim();
+  if (!t) return;
+  await act(() => api('/api/conversation/send', { key: state.currentKey, text: t }));
+  $('#reply').value = '';
+  drawConv();
+}
+async function chatsRefresh() { if (page !== 'chats') return; state.convs = await api('/api/conversations'); drawConvList(); await drawConv(); }
+
+async function delAccount(id) {
+  const a = state.accounts.find(x => x.id === id);
+  if (a && confirm(`删除账号「${a.name}」？`)) { await act(() => api('/api/account/delete', { id }), '已删除'); go('accounts'); }
+}
+
+// ---------- 商品 ----------
+function itemCard(id, it) {
+  const d = it.delivery || {};
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(it.title || '（标题会在买家咨询后自动获取）')}</h3><span class="row"><a class="hint" href="https://www.goofish.com/item?id=${esc(id)}" target="_blank" rel="noopener">${esc(id)} ↗</a><button class="btn sm danger" onclick="if(confirm('删除这个商品的设置？'))act(()=>api('/api/item/delete',{id:'${esc(id)}'}).then(()=>go('items')),'已删除')">删除</button></span></div>
+    <div class="grid g4" style="margin-top:12px"><label class="f"><span>标价（元）</span><input type="number" id="p-${id}" value="${it.price ?? ''}"></label>
+    <label class="f"><span>🛡️ 底价（元）</span><input type="number" id="f-${id}" value="${it.floorPrice ?? ''}" placeholder="不填 = 不让价"></label>
+    <label class="f"><span>几轮让到底价</span><input type="number" id="b-${id}" value="${it.bargainRounds ?? 3}"></label></div>
+    <p class="hint" style="margin:-4px 0 12px">讲价时第 1 轮不让价，之后逐轮让，最后一轮到底价。低于底价的报价由程序强制拦截，AI 说错也发不出去。</p>
+    <label class="f"><span>补充说明（成色、配件、发货方式、常见问题… AI 以此为准）</span><textarea id="n-${id}">${esc(it.notes || '')}</textarea></label>
+    <details ${d.enabled ? 'open' : ''}><summary style="cursor:pointer;margin-bottom:10px">🎫 卡密自动发货 ${d.enabled ? `<span class="tag g">已开启</span>` : ''} <span class="tag ${(d.cards || []).length <= 3 && d.enabled ? 'r' : ''}">库存 ${(d.cards || []).length}</span></summary>
+      <div class="row" style="margin-bottom:10px"><label class="switch"><input type="checkbox" id="de-${id}" ${d.enabled ? 'checked' : ''}><i></i></label> 买家付款后自动发送卡密
+      <span style="width:20px"></span><label class="switch"><input type="checkbox" id="dc-${id}" ${d.confirm !== false ? 'checked' : ''}><i></i></label> 同时在闲鱼“确认发货”</div>
+      <label class="f"><span>发货消息模板（{card} 会替换成卡密）</span><input type="text" id="dt-${id}" value="${esc(d.template || '')}" placeholder="感谢购买！你的卡密：{card}"></label>
+      <label class="f"><span>补充卡密（一行一个）</span><textarea id="da-${id}" placeholder="CODE-0001&#10;CODE-0002"></textarea></label>
+      ${(d.used || []).length ? `<p class="hint">已发出 ${d.used.length} 个，最近：${d.used.slice(-3).map(u => esc(u.orderId)).join('、')}</p>` : ''}</details>
+    <button class="btn primary" onclick="saveItem('${esc(id)}')">保存</button></div>`;
+}
+async function addItem() { const id = $('#newItem').value.trim().match(/\d{6,}/)?.[0]; if (!id) return toast('请填商品 ID 或粘贴商品链接'); await act(() => api('/api/item', { id }), '已添加'); go('items'); }
+async function saveItem(id) {
+  await act(() => api('/api/item', { id, price: $(`#p-${id}`).value, floorPrice: $(`#f-${id}`).value, bargainRounds: $(`#b-${id}`).value, notes: $(`#n-${id}`).value,
+    delivery: { enabled: $(`#de-${id}`).checked, confirm: $(`#dc-${id}`).checked, template: $(`#dt-${id}`).value, addCards: $(`#da-${id}`).value } }), '已保存');
+  go('items');
+}
+
+// ---------- 规则 ----------
+function drawRules() {
+  $('#rbody').innerHTML = state.rules.map((r, i) => `<tr>
+    <td><input type="text" value="${esc(Array.isArray(r.keywords) ? r.keywords.join('，') : r.keywords)}" oninput="state.rules[${i}].keywords=this.value"></td>
+    <td><select onchange="state.rules[${i}].match=this.value">${[['contains', '包含'], ['exact', '完全一致'], ['regex', '正则']].map(([v, l]) => `<option value="${v}" ${r.match === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><textarea style="min-height:40px" oninput="state.rules[${i}].reply=this.value">${esc(r.reply)}</textarea></td>
+    <td><input type="text" value="${esc(r.itemId || '')}" placeholder="全部" oninput="state.rules[${i}].itemId=this.value"></td>
+    <td><label class="switch"><input type="checkbox" ${r.enabled !== false ? 'checked' : ''} onchange="state.rules[${i}].enabled=this.checked"><i></i></label></td>
+    <td><button class="btn sm danger" onclick="state.rules.splice(${i},1);drawRules()">删</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">还没有规则</td></tr>';
+}
+async function saveRules() { const r = await act(() => api('/api/rules', { rules: state.rules }), '已保存'); if (r) state.rules = r; drawRules(); }
+
+// ---------- 沙盒 ----------
+function drawSandbox() {
+  const el = $('#sbMsgs');
+  if (!el) return;
+  el.innerHTML = state.sandboxLog.map(x => x.role === 'buyer' ? bubble({ role: 'buyer', text: x.text, by: 'buyer', time: x.time })
+    : `<div class="bub seller ${x.source === 'rule' ? 'rule' : ''}" style="${x.source === 'none' ? 'opacity:.6' : ''}">${esc(x.text || (x.error ? '（出错：' + x.error + '）' : '（AI 判断这句不需要回复）'))}<small>${x.source === 'rule' ? '关键词' : 'AI'} · 意图 ${esc(x.intent)}${x.allowed ? ` · 本轮最多让到 ${x.allowed}` : ''}${x.guard?.length ? ` · 🛡️ 护栏拦截：${x.guard.join('、')}` : ''}</small></div>`).join('') || '<div class="empty">发一句话试试，比如“在吗”“能便宜点吗”“100 卖不卖”</div>';
+  el.scrollTop = el.scrollHeight;
+}
+async function sandboxSend() {
+  const text = $('#sbText').value.trim();
+  if (!text) return;
+  $('#sbText').value = '';
+  const history = state.sandboxLog.filter(x => x.text).map(x => ({ role: x.role === 'buyer' ? 'buyer' : 'seller', text: x.text }));
+  state.sandboxLog.push({ role: 'buyer', text, time: Date.now() });
+  drawSandbox();
+  const r = await act(() => api('/api/sandbox', { text, itemId: $('#sbItem').value, history, bargain: state.sbBargain || 0 }));
+  if (!r) return;
+  if (r.intent === 'price') state.sbBargain = r.bargain;
+  state.sandboxLog.push({ role: 'seller', text: r.reply, ...r });
+  drawSandbox();
+}
+
+// ---------- 设置 ----------
+function preset([, provider, base, model]) { $('#aiProvider').value = provider; $('#aiBase').value = base; $('#aiModel').value = model; toast('已填入，记得填 API Key 再保存'); }
+const saveAi = () => act(() => api('/api/settings', { ai: { provider: $('#aiProvider').value, baseUrl: $('#aiBase').value, model: $('#aiModel').value, apiKey: $('#aiKey').value, persona: $('#aiPersona').value } }), '已保存');
+const saveReply = () => act(() => api('/api/settings', { reply: { enabled: $('#rEnabled').checked, autoPauseOnHuman: $('#rAuto').checked, delayMin: $('#rMin').value, delayMax: $('#rMax').value, mergeWindow: $('#rMerge').value, maxPerMinute: $('#rRate').value, manualMinutes: $('#rManual').value, toggleKeyword: $('#rToggle').value, welcome: $('#rWelcome').value, fallback: $('#rFallback').value } }), '已保存');
+const saveNotify = () => act(() => api('/api/settings', { notify: { type: $('#nType').value, url: $('#nUrl').value, events: Object.fromEntries([...document.querySelectorAll('[data-ev]')].map(e => [e.dataset.ev, e.checked])) } }), '已保存');
+
+// ---------- 实时更新 ----------
+function live() {
+  const es = new EventSource('/api/events');
+  let t;
+  es.onmessage = e => {
+    const u = JSON.parse(e.data);
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (page === 'chats' && (u.kind === 'chat')) chatsRefresh();
+      else if (page === 'home' && ['account', 'log', 'order'].includes(u.kind)) render();
+      if (u.kind === 'chat' && page !== 'chats') { const n = $('#nchats'); if (n) { n.textContent = '新'; n.style.display = 'inline'; } }
+    }, 300);
+  };
+  es.onerror = () => { es.close(); setTimeout(live, 5000); };
+}
+
+(async () => {
+  const a = await fetch('/api/auth').then(r => r.json());
+  $('#foot').textContent = 'xianyu-xiaoer · 本地运行';
+  nav();
+  if (a.needPassword && !a.authed) { $('#login').style.display = 'grid'; return; }
+  await render();
+  if (!new URLSearchParams(location.search).has('nolive')) live(); // ?nolive：截图、嵌入时不建立实时连接
+})();
+window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p && p !== page && VIEWS[p]) go(p); });
+</script>
+</body>
+</html>

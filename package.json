@@ -1,0 +1,41 @@
+{
+  "name": "xianyu-xiaoer",
+  "version": "0.1.0",
+  "description": "鱼小二：砍不动的闲鱼 AI 客服。自动回复、守住底价讲价、卡密自动发货、多账号、网页后台。零依赖，Node 22 一行启动",
+  "type": "module",
+  "bin": {
+    "xianyu-xiaoer": "src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "node --test test/unit.test.mjs",
+    "e2e": "node test/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sountstars/xianyu-xiaoer.git"
+  },
+  "homepage": "https://github.com/sountstars/xianyu-xiaoer#readme",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "keywords": [
+    "xianyu",
+    "闲鱼",
+    "goofish",
+    "auto-reply",
+    "自动回复",
+    "ai-customer-service",
+    "chatbot",
+    "llm"
+  ],
+  "author": "sountstars",
+  "license": "GPL-3.0"
+}
