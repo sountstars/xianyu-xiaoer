@@ -53,7 +53,14 @@ export async function startMockXianyu({ userId = '2200000001', token = '9f8e7d6c
     req.on('end', () => {
       const cookies = parseCookies(req.headers.cookie);
       const data = new URLSearchParams(body).get('data') || '';
-      if (url.pathname.startsWith('/newlogin/hasLogin.do')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ content: { success: m.mode === 'ok' } })); }
+      if (url.pathname.startsWith('/newlogin/hasLogin.do')) {
+        m.hasLoginCalls = (m.hasLoginCalls || 0) + 1;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        // 和真实接口一致：登录失效时 success 依然是 true，靠 resultCode / titleMsg 区分（2026-12 实测）
+        return res.end(JSON.stringify(m.mode === 'ok'
+          ? { content: { success: true, data: { resultCode: 0 } }, hasError: false }
+          : { content: { data: { titleMsg: '您的登录态已失效，请重新登录', resultCode: 100, changeView: 'default' }, status: 0, success: true }, hasError: false }));
+      }
       const api = url.pathname.split('/')[2];
       if (!api) { res.writeHead(404); return res.end(); }
       if (m.mode === 'risk') return mtop(res, 'RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试');
@@ -79,6 +86,7 @@ export async function startMockXianyu({ userId = '2200000001', token = '9f8e7d6c
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     m.sockets.add(socket);
     m.lastWsCookie = req.headers.cookie;
+    socket.userId = parseCookies(req.headers.cookie).unb; // 多账号：按 Cookie 里的用户把消息推给对应的连接
     let buf = Buffer.alloc(0);
     socket.on('data', chunk => {
       const { frames, rest } = parseFrames(Buffer.concat([buf, chunk]));
@@ -92,10 +100,10 @@ export async function startMockXianyu({ userId = '2200000001', token = '9f8e7d6c
         else if (msg.lwp === '/r/MessageSend/sendByReceiverScope') {
           const b = msg.body[0];
           const text = JSON.parse(Buffer.from(b.content.custom.data, 'base64').toString()).text.text;
-          const sent = { chatId: b.cid.split('@')[0], to: msg.body[1].actualReceivers[0].split('@')[0], text, time: Date.now() };
+          const sent = { chatId: b.cid.split('@')[0], to: msg.body[1].actualReceivers[0].split('@')[0], from: socket.userId, text, time: Date.now() };
           m.sent.push(sent);
           // 真实服务端会把卖家发出的消息同步回来
-          if (m.echo !== false) setTimeout(() => m.pushChat({ chatId: sent.chatId, senderId: m.userId, senderName: '我', text, itemId: m.lastItem }), 50);
+          if (m.echo !== false) setTimeout(() => m.pushChat({ chatId: sent.chatId, senderId: socket.userId, senderName: '我', text, itemId: m.lastItem, toUser: socket.userId }), 50);
         } else if (msg.code === 200) m.acks++;
       }
     });
@@ -103,15 +111,16 @@ export async function startMockXianyu({ userId = '2200000001', token = '9f8e7d6c
     socket.on('error', () => m.sockets.delete(socket));
   });
 
-  const push = message => {
+  /** toUser：推给哪个卖家账号的连接，默认第一个账号 */
+  const push = (message, toUser = m.userId) => {
     const data = encode(message).toString('base64');
     const frame = JSON.stringify({ lwp: '/s/para', headers: { mid: `${Date.now()}${Math.random()}`, sid: 's1' }, body: { syncPushPackage: { data: [{ data }] } } });
-    for (const s of m.sockets) s.write(wsFrame(frame));
+    for (const s of m.sockets) if (s.userId === toUser) s.write(wsFrame(frame));
   };
 
-  m.pushChat = ({ chatId, senderId, senderName = '买家小王', text, itemId = '700000000001', time = Date.now() }) => {
+  m.pushChat = ({ chatId, senderId, senderName = '买家小王', text, itemId = '700000000001', time = Date.now(), toUser }) => {
     m.lastItem = itemId;
-    push({ 1: { 2: `${chatId}@goofish`, 5: time, 10: { reminderTitle: senderName, senderUserId: senderId, reminderContent: text, reminderUrl: `fleamarket://message_chat?itemId=${itemId}&peerUserId=${senderId}` } }, 3: { needPush: 'true' } });
+    push({ 1: { 2: `${chatId}@goofish`, 5: time, 10: { reminderTitle: senderName, senderUserId: senderId, reminderContent: text, reminderUrl: `fleamarket://message_chat?itemId=${itemId}&peerUserId=${senderId}` } }, 3: { needPush: 'true' } }, toUser);
   };
   /** 付款：真实情况是一条 [我已付款，等待你发货] 的系统卡片消息，订单号在卡片的跳转链接里 */
   m.pushPaid = ({ chatId, buyerId, orderId, itemId = '700000000001' }) => {

@@ -20,3 +20,5 @@ jobs:
       - run: npm test
       # 端到端：连接模拟闲鱼服务器（协议与真实一致）、模拟大模型，跑 22 个场景
       - run: npm run e2e
+      # 网页后台的真实点击测试（GitHub 的三种系统都自带 Chrome）
+      - run: node test/ui-e2e.mjs

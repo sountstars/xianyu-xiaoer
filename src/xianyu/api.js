@@ -76,7 +76,10 @@ export class XianyuApi {
       const res = await this.fetch(`${BASES().passport}/newlogin/hasLogin.do?appName=xianyu&fromSite=77`, { method: 'POST', headers: this.headers({ 'content-type': 'application/x-www-form-urlencoded' }), body, signal: AbortSignal.timeout(15000) });
       this.absorb(res);
       const json = await res.json().catch(() => ({}));
-      return Boolean(json?.content?.success);
+      // 实测：登录失效时真实接口也返回 success: true，要看 resultCode / 提示文字
+      // { content: { success: true, data: { resultCode: 100, titleMsg: '您的登录态已失效，请重新登录' } } }
+      const d = json?.content?.data || {};
+      return Boolean(json?.content?.success) && d.resultCode !== 100 && !/失效|重新登录/.test(d.titleMsg || '');
     } catch {
       return false;
     }

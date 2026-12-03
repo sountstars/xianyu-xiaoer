@@ -219,6 +219,41 @@ try {
   await until(() => sentTo('c12').length === 1, 3000);
   ok('断线后自动重连，重连后正常回复');
 
+  // 15b. 发送频率限制：每分钟上限 2 条（测试把一分钟缩成 1.5 秒），第 3 条要等窗口滑过去才发
+  const oldRate = store.config.reply.maxPerMinute;
+  store.config.reply.maxPerMinute = 2;
+  bot.rateWindowMs = 1500;
+  await sleep(1600); // 让之前的发送记录滑出窗口
+  const t0 = Date.now();
+  const sentBeforeRate = xy.sent.length;
+  for (const c of ['r1', 'r2', 'r3']) xy.pushChat({ chatId: c, senderId: BUYER, text: '在吗' });
+  await until(() => xy.sent.length - sentBeforeRate === 2, 3000, '前两条');
+  const firstTwo = Date.now() - t0;
+  await until(() => xy.sent.length - sentBeforeRate === 3, 5000, '第三条');
+  const third = Date.now() - t0;
+  assert.ok(third - firstTwo >= 900, `第三条应被限流延后，实际只晚了 ${third - firstTwo}ms`);
+  assert.ok(store.state.logs.some(l => /发送太频繁/.test(l.text)));
+  store.config.reply.maxPerMinute = oldRate;
+  bot.rateWindowMs = 60000;
+  ok(`发送频率限制：超过上限后延后发送（第 3 条晚了 ${third - firstTwo}ms）`);
+
+  // 15c. 多账号同时在线：消息各回各的，停掉一个不影响另一个
+  const cookie2 = xy.cookie.replace('unb=2200000001', 'unb=2200000002');
+  store.config.accounts.push({ id: 'acc2', name: '小号', cookie: cookie2, enabled: true });
+  bot.startAccount('acc2');
+  await until(() => bot.accountsView().every(a => a.status === 'online'), 8000, '两个账号都在线');
+  xy.pushChat({ chatId: 'm2', senderId: BUYER, text: '在吗', toUser: '2200000002' });
+  xy.pushChat({ chatId: 'm1', senderId: BUYER, text: '在吗' });
+  await until(() => sentTo('m1').length === 1 && sentTo('m2').length === 1, 5000, '两个账号各自回复');
+  assert.equal(xy.sent.find(s => s.chatId === 'm2').from, '2200000002', '小号的会话由小号回复');
+  assert.equal(xy.sent.find(s => s.chatId === 'm1').from, '2200000001');
+  assert.ok(store.state.conversations['acc2:m2'] && store.state.conversations['acc1:m1']);
+  bot.stopAccount('acc2');
+  xy.pushChat({ chatId: 'm3', senderId: BUYER, text: '在吗' });
+  await until(() => sentTo('m3').length === 1, 5000, '停掉小号后主号照常');
+  store.config.accounts = store.config.accounts.filter(a => a.id !== 'acc2');
+  ok('多账号同时在线：各回各的会话，停掉一个不影响另一个');
+
   // 16. 网页后台接口
   const ov = await api('/api/overview');
   assert.equal(ov.body.accounts[0].status, 'online');
@@ -282,7 +317,9 @@ try {
   // 21. 登录失效
   xy.mode = 'expired';
   bot.startAccount('acc1');
+  const hl = xy.hasLoginCalls || 0;
   await until(() => bot.accountsView()[0].status === 'expired', 8000, '失效');
+  assert.equal((xy.hasLoginCalls || 0) - hl, 1, '续登接口返回“登录态已失效”时只试一次，不能误判为成功反复重试');
   ok('登录失效时停止并提示更新 Cookie');
 
   console.log(`\n全部 ${step} 个场景通过（大模型被调用 ${llmCalls.length} 次，发出消息 ${xy.sent.length} 条，通知 ${notes.length} 条）`);

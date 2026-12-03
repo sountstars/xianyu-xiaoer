@@ -21,6 +21,7 @@ export class Bot extends EventEmitter {
     this.sentRecently = new Map();  // 自己发出的消息会被服务端回推一次，用来区分“机器人发的”和“你本人发的”
     this.sendTimes = new Map();     // 发送频率限制
     this.itemCache = new Map();
+    this.rateWindowMs = 60000;      // 频率限制的统计窗口（测试时可以调小）
     this.clientFactory = clientFactory;
     this.think = thinkImpl;
     this.notifyImpl = notifyImpl;
@@ -194,9 +195,9 @@ export class Bot extends EventEmitter {
       if (conv.manualUntil > Date.now()) return false; // 等待期间你接管了，就不发了（发货消息不受影响）
     }
     // 频率限制：滑动一分钟窗口
-    const times = (this.sendTimes.get(accountId) || []).filter(t => Date.now() - t < 60000);
+    const times = (this.sendTimes.get(accountId) || []).filter(t => Date.now() - t < this.rateWindowMs);
     if (times.length >= r.maxPerMinute) {
-      const wait = 60000 - (Date.now() - times[0]) + 200;
+      const wait = this.rateWindowMs - (Date.now() - times[0]) + 200;
       this.log('warn', accountId, `发送太频繁，等待 ${Math.ceil(wait / 1000)} 秒`);
       await sleep(wait);
     }

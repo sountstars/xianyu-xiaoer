@@ -36,6 +36,12 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: 桌面端端到端测试（打包后的应用连模拟闲鱼）
         run: node test/desktop-e2e.mjs "${{ matrix.app }}"
+      - name: 桌面端界面自测（关窗隐藏、托盘菜单、通知、开机自启、跳转）
+        shell: bash
+        run: |
+          XX_GUITEST="$RUNNER_TEMP/gui.json" XX_DATA="$RUNNER_TEMP/guitest" "${{ matrix.app }}" || true
+          cat "$RUNNER_TEMP/gui.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/gui.json"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}

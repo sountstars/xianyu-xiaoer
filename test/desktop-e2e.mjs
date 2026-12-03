@@ -55,6 +55,13 @@ try {
   await until(() => sent('d2').length === 2, 8000, '第二轮');
   assert.match(sent('d2')[1], /最低100/, `底价护栏应生效，实际：${sent('d2')[1]}`);
   console.log('✓ 讲价护栏生效（AI 说 60 元被拦，改为最低 100）');
+  // 只允许开一个：再打开一次，第二个应该马上自己退出（并唤出第一个的窗口）
+  const second = spawn(bin, [], { env: { ...process.env, XX_HIDDEN: '1', XX_DATA: data }, stdio: 'ignore' });
+  const code2 = await Promise.race([new Promise(r => second.on('exit', c => r(c))), sleep(8000).then(() => 'timeout')]);
+  if (code2 === 'timeout') second.kill('SIGKILL');
+  assert.notEqual(code2, 'timeout', '第二个实例应该自动退出');
+  assert.equal(app.exitCode, null, '第一个实例要继续运行');
+  console.log('✓ 只能开一个：重复打开时第二个自动退出，第一个继续运行');
   await sleep(800); // 等防抖保存
   app.kill('SIGTERM');
   await new Promise(r => app.on('exit', r));

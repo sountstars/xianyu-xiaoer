@@ -12,6 +12,9 @@ import { createApp } from '../src/web/server.js';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const SMOKE = process.env.XX_SMOKE; // 自测模式：不显示窗口，截图后退出（打包后验证用）
 const HIDDEN = Boolean(process.env.XX_HIDDEN); // 测试用：不显示窗口和托盘，一直运行
+const GUITEST = Boolean(process.env.XX_GUITEST); // 自测托盘菜单、关窗隐藏、通知、开机自启，然后退出
+let trayMenu; // 最近一次的托盘菜单（自测时要用）
+const notified = [];
 let win, tray, store, bot, server, url;
 let quitting = false;
 
@@ -21,7 +24,8 @@ app.on('second-instance', () => show());
 /** 系统通知 + 用户配置的 Webhook 通知（钉钉、飞书等）都发 */
 async function desktopNotify(cfg, event, title, body) {
   if (cfg?.events?.[event] !== false && Notification.isSupported() && !SMOKE && !HIDDEN) {
-    const n = new Notification({ title: `鱼小二 · ${title}`, body: String(body).slice(0, 200), silent: false });
+    const n = new Notification({ title: `鱼小二 · ${title}`, body: String(body).slice(0, 200), silent: GUITEST });
+    notified.push(event);
     n.on('click', () => show(event === 'human' ? 'chats' : event === 'account' ? 'accounts' : 'home'));
     n.show();
   }
@@ -45,7 +49,7 @@ function createWindow() {
   });
   // 第一次打开（还没填 AI Key）直接进设置页
   win.loadURL(`${url}/${needSetup ? '#settings' : '#home'}`);
-  win.once('ready-to-show', () => { if (!SMOKE && !HIDDEN) win.show(); });
+  win.once('ready-to-show', () => { if (!SMOKE && !HIDDEN && !GUITEST) win.show(); });
   // 后台页面里的外部链接（闲鱼商品页、模型官网）用系统浏览器打开，窗口只显示本地后台
   win.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, u) => { if (!u.startsWith(url)) { e.preventDefault(); if (/^https?:/.test(u)) shell.openExternal(u); } });
@@ -53,7 +57,7 @@ function createWindow() {
     if (quitting) return;
     e.preventDefault();
     win.hide();
-    if (!store.state.hintedTray && Notification.isSupported() && !SMOKE) {
+    if (!store.state.hintedTray && Notification.isSupported() && !SMOKE && !GUITEST) {
       new Notification({ title: '鱼小二还在后台运行', body: '会继续自动回复买家。要完全退出，请在托盘 / 菜单栏图标里点“退出”。' }).show();
       store.state.hintedTray = true;
       store.saveState();
@@ -68,7 +72,7 @@ function buildTray() {
   const refresh = () => {
     const accounts = bot.accountsView();
     const online = accounts.filter(a => a.status === 'online').length;
-    tray.setContextMenu(Menu.buildFromTemplate([
+    tray.setContextMenu(trayMenu = Menu.buildFromTemplate([
       { label: `${online}/${accounts.length} 个账号在线`, enabled: false },
       { type: 'separator' },
       { label: '打开鱼小二', click: () => show() },
@@ -96,8 +100,41 @@ app.whenReady().then(async () => {
   if (process.platform === 'darwin' && (SMOKE || HIDDEN)) app.dock?.hide();
   else if (process.platform === 'darwin') app.dock?.setIcon(nativeImage.createFromPath(join(here, 'icon.png')));
   createWindow();
-  if (!SMOKE && !HIDDEN) buildTray();
+  if (!SMOKE && !HIDDEN) buildTray(); // 自测模式也会建托盘
   bot.startAll();
+
+  if (GUITEST) {
+    // 自测桌面端特有的行为：托盘菜单、关窗隐藏、系统通知、开机自启
+    const r = {};
+    const item = label => trayMenu.items.find(i => i.label.startsWith(label));
+    try {
+      await new Promise(res => win.webContents.once('did-finish-load', res));
+      win.close(); // 关窗应该只是隐藏
+      r.closeHides = !win.isDestroyed() && !win.isVisible();
+      r.menu = trayMenu.items.filter(i => i.label).map(i => i.label);
+      const before = store.config.reply.enabled;
+      item('自动回复').click({ checked: !before });
+      r.toggleReply = store.config.reply.enabled === !before;
+      item('自动回复').click({ checked: before });
+      const loginBefore = app.getLoginItemSettings().openAtLogin;
+      item('开机自动启动').click({ checked: !loginBefore });
+      r.loginItem = app.getLoginItemSettings().openAtLogin === !loginBefore;
+      app.setLoginItemSettings({ openAtLogin: loginBefore }); // 恢复原状
+      r.loginRestored = app.getLoginItemSettings().openAtLogin === loginBefore;
+      r.notifySupported = Notification.isSupported();
+      await desktopNotify({ events: {} }, 'human', '自测通知', '这是鱼小二的自测，可以忽略');
+      r.notified = notified.includes('human');
+      item('会话').click(); // 菜单“会话”：显示窗口并跳到会话页
+      await new Promise(res => setTimeout(res, 800));
+      r.menuOpensChats = win.webContents.getURL().endsWith('#chats');
+      r.ok = r.closeHides && r.toggleReply && r.loginItem && r.loginRestored && r.notified && r.menuOpensChats;
+    } catch (e) { r.error = e.message; }
+    console.log(JSON.stringify(r));
+    // Windows 上 GUI 程序的控制台输出常常拿不到，结果同时写文件（XX_GUITEST 给的是路径时）
+    if (process.env.XX_GUITEST !== '1') writeFileSync(process.env.XX_GUITEST, JSON.stringify(r));
+    quitting = true; bot.stopAll(); store.flush();
+    app.exit(r.ok ? 0 : 1);
+  }
 
   if (SMOKE) {
     // 自测：确认后台接口可用、页面渲染出内容，然后截图退出
