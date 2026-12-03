@@ -103,8 +103,6 @@ xianyu-xiaoer --host 0.0.0.0         # 放到服务器上、手机远程看后�
 
 ## 汇总了两个开源项目的优点，并补上它们的短板
 
-本项目参考了 [XianyuAutoAgent](https://github.com/shaxiu/XianyuAutoAgent) 和 [xianyu-auto-reply](https://github.com/zhinianboke/xianyu-auto-reply) 的协议研究，代码独立编写。
-
 | | XianyuAutoAgent | xianyu-auto-reply | **xianyu-xiaoer** |
 |---|---|---|---|
 | 意图识别、分类回复 | ✅ | — | ✅ 关键词判断 + 大模型一次完成，延迟减半 |
