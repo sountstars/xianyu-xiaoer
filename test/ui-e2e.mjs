@@ -38,8 +38,12 @@ const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${join(dir, 'chrome')}`, '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
 let wsUrl;
 for (let i = 0; i < 100 && !wsUrl; i++) { await sleep(100); try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page')?.webSocketDebuggerUrl; } catch { /* 还没启动 */ } }
+// 任何一步卡住都不能让测试永远挂着（CI 上会一直占着机器）：Chrome 起不来直接失败，整体限时 3 分钟
+const killer = setTimeout(() => { console.error('❌ 界面测试超过 3 分钟，强制结束'); chrome.kill('SIGKILL'); process.exit(1); }, 180000);
+killer.unref();
+if (!wsUrl) { chrome.kill('SIGKILL'); console.error('❌ Chrome 没有启动成功（拿不到调试地址）'); process.exit(1); }
 const ws = new WebSocket(wsUrl);
-await new Promise(r => { ws.onopen = r; });
+await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error('连不上 Chrome 调试接口')); setTimeout(() => fail(new Error('连接 Chrome 调试接口超时')), 10000); });
 let seq = 0;
 const pending = new Map();
 const dialogs = [];
@@ -61,6 +65,8 @@ const go = async hash => { await cdp('Page.navigate', { url: `${base}/?nolive&r=
 /** 模拟真人输入：赋值并触发 input 事件 */
 const type = (sel, value) => js(`const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));`);
 const click = sel => js(`const el = [...document.querySelectorAll(${JSON.stringify(sel.split('::')[0])})].find(e => ${sel.includes('::') ? `e.textContent.includes(${JSON.stringify(sel.split('::')[1])})` : 'true'}); if (!el) throw new Error('找不到 ${sel.replace(/'/g, '')}'); el.click();`);
+/** 等后端数据满足条件（点完保存，请求是异步的，慢机器上要等） */
+const waitFor = async (fn, ms = 5000, what = '后端数据') => { const end = Date.now() + ms; while (Date.now() < end) { try { if (fn()) return; } catch { /* 还没就绪 */ } await sleep(80); } throw new Error(`等待超时：${what}`); };
 const toast = () => js(`return document.querySelector('#toast').textContent`);
 
 try {
@@ -81,19 +87,19 @@ try {
   await go('settings');
   assert.equal(await js(`return document.querySelector('#aiKey').value`), '••••9999', '再次打开只显示末尾 4 位');
   await click('button[onclick="saveAi()"]'); // 原样保存打码的 Key 不能把真 Key 覆盖掉
-  await sleep(300);
+  await until(`document.querySelector('#toast').textContent.includes('已保存')`);
   assert.equal(store.config.ai.apiKey, 'sk-ui-test-9999');
   ok('设置页：点“DeepSeek”自动填地址和模型，填 Key 保存；再次打开打码显示，原样保存不会覆盖真 Key');
 
   // 3. 回复策略和通知
   await type('#rMin', '0'); await type('#rMax', '0'); await type('#rWelcome', '你好，{title} 还在的');
   await click('button[onclick="saveReply()"]');
-  await sleep(300);
+  await waitFor(() => store.config.reply.welcome === '你好，{title} 还在的', 5000, '回复策略保存');
   assert.equal(store.config.reply.welcome, '你好，{title} 还在的');
   await js(`document.querySelector('#nType').value = 'webhook'`);
   await type('#nUrl', `http://127.0.0.1:${hook.address().port}/`);
   await click('button[onclick="saveNotify()"]');
-  await sleep(300);
+  await waitFor(() => store.config.notify.type === 'webhook', 5000, '通知配置保存');
   await click('button::发送测试');
   await until(`document.querySelector('#toast').textContent.includes('测试通知已发送')`);
   assert.equal(hooks.at(-1).title, '测试通知');
@@ -107,7 +113,7 @@ try {
   await until(`document.querySelector('#toast').textContent.includes('unb')`, 3000, 'Cookie 格式错误提示');
   await type('#accCookie', xy.cookie);
   await click('button.primary::添加并连接');
-  await sleep(400);
+  await waitFor(() => store.config.accounts.length === 1, 5000, '账号已添加');
   await go('accounts');
   await until(`document.body.innerText.includes('在线')`, 6000, '账号在线');
   ok('添加账号：Cookie 格式不对会提示；正确的 Cookie 添加后显示“在线”');
@@ -125,7 +131,7 @@ try {
   await js(`document.querySelector('#de-700000000001').checked = true`);
   await type('#da-700000000001', 'CARD-1\nCARD-2\n\n');
   await js(`[...document.querySelectorAll('button.primary')].find(b => b.textContent === '保存').click()`);
-  await sleep(500);
+  await waitFor(() => store.config.items['700000000001'].delivery?.cards?.length === 2, 5000, '商品保存');
   const it = store.config.items['700000000001'];
   assert.deepEqual([it.price, it.floorPrice, it.notes, it.delivery.enabled, it.delivery.cards], [120, 80, '支持面交', true, ['CARD-1', 'CARD-2']]);
   ok('商品：粘贴商品链接自动识别 ID；底价高于标价会提示；底价、说明、自动发货、卡密都保存了');
@@ -138,8 +144,7 @@ try {
   await until(`document.querySelector('#toast').textContent.includes('缺少关键词或回复')`, 3000, '空规则提示');
   await js(`const rows = document.querySelectorAll('#rbody tr'); const r = rows[rows.length - 1]; const i = r.querySelector('input'); i.value = '包邮吗，包邮'; i.dispatchEvent(new Event('input')); const t = r.querySelector('textarea'); t.value = '不包邮哦'; t.dispatchEvent(new Event('input'));`);
   await click('button.primary::保存');
-  await sleep(400);
-  assert.equal(store.config.rules.length, n0 + 1);
+  await waitFor(() => store.config.rules.length === n0 + 1, 5000, '规则保存');
   assert.deepEqual(store.config.rules.at(-1).keywords, ['包邮吗', '包邮']);
   ok('关键词规则：空规则会提示；新规则保存后生效');
 
@@ -166,7 +171,7 @@ try {
   await until(`document.querySelector('#msgs').innerText.includes('我是本人，马上回你')`, 3000);
   assert.ok(xy.sent.some(s => s.text === '我是本人，马上回你'));
   await js(`const s = document.querySelector('.chead input[type=checkbox]'); s.checked = true; s.dispatchEvent(new Event('change'))`);
-  await sleep(400);
+  await waitFor(() => Object.values(store.state.conversations).find(c => c.chatId === 'u1')?.manualUntil > Date.now(), 5000, '接管开关');
   const u1 = Object.values(store.state.conversations).find(c => c.chatId === 'u1');
   assert.ok(u1.manualUntil > Date.now(), '接管开关打开后，会话进入人工模式');
   ok('会话：恶意 HTML 原样显示不执行；后台手动回复真的发出去了；人工接管开关生效');
@@ -197,7 +202,7 @@ try {
   // 11. 删除账号要二次确认
   await go('accounts');
   await click('button.danger::删除');
-  await sleep(500);
+  await waitFor(() => store.config.accounts.length === 0, 5000, '删除账号');
   assert.match(dialogs.at(-1) || '', /删除账号「界面测试号」/);
   assert.equal(store.config.accounts.length, 0);
   ok('删除账号弹出确认框（显示账号名），确认后删除');
